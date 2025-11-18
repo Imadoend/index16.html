@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Карта</title>
+    <script src="https://api-maps.yandex.ru/2.1/?lang=ru_RU"></script>
+    <style>
+        #map { width: 100%; height: 500px; border: 1px solid red; margin: 20px auto }
+        body { text-align: center; font-family: Arial; padding: 20px }
+        input, button { padding: 10px; margin: 5px }
+    </style>
+    <div id="data" style="display:none" data-places="{{ places | tojson | safe }}"></div>
+</head>
+<body>
+
+    <h2>📍 Карта мест</h2>
+    <p id="status">Загрузка...</p>
+    <div id="map"></div>
+    <input id="title" placeholder="Название">
+    <button onclick="addPlace()">Добавить</button>
+
+    <script>
+        console.log("📄 Скрипт запущен");
+        let selectedCoords = null;
+        document.getElementById('status').textContent = 'Ждём карту...';
+
+        ymaps.ready(() => {
+            console.log("✅ Карта готова");
+            document.getElementById('status').textContent = 'Кликните по карте';
+
+            const map = new ymaps.Map('map', {
+                center: [55.75, 37.62],
+                zoom: 10
+            });
+
+            // Показываем старые метки
+            const dataEl = document.getElementById('data');
+            const places = JSON.parse(dataEl.dataset.places || '[]');
+            places.forEach(p => {
+                map.geoObjects.add(new ymaps.Placemark([p.lat, p.lon], {
+                    balloonContent: p.title
+                }));
+            });
+
+            // Выбор координат
+            map.events.add('click', e => {
+                selectedCoords = e.get('coords');
+                document.getElementById('status').innerHTML = `
+                    🟢 Выбрано: ${selectedCoords[0].toFixed(6)}, ${selectedCoords[1].toFixed(6)}
+                `;
+                console.log("📍 Координаты:", selectedCoords);
+            });
+        });
+
+        function addPlace() {
+            console.log("🔥 addPlace вызван");
+            const title = document.getElementById('title').value.trim();
+            if (!title) return alert('Введите название');
+            if (!selectedCoords) return alert('Кликните по карте');
+
+            console.log("📤 Отправляю:", { lat: selectedCoords[0], lon: selectedCoords[1], title });
+            fetch('/add_place', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ lat: selectedCoords[0], lon: selectedCoords[1], title: title })
+            })
+            .then(() => {
+                console.log("✅ Успешно отправлено");
+                location.reload();
+            })
+            .catch(err => {
+                console.error("❌ Ошибка:", err);
+                alert("Ошибка сети");
+            });
+        }
+    </script>
+</body>
+</html>
